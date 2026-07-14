@@ -1,0 +1,153 @@
+// Prisma Schema for The Canopy Deck
+// Designed for production PostgreSQL deployment
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  STAFF
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum SeatingArea {
+  FOREST_DECK   @map("forest-deck")
+  RIVER_VIEW    @map("river-view")
+  GARDEN_PATIO  @map("garden-patio")
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+model User {
+  id            String        @id @default(uuid())
+  name          String
+  email         String        @unique
+  phone         String?
+  role          Role          @default(CUSTOMER)
+  points        Int           @default(0)
+  tier          String        @default("BRONZE")
+  bookings      Booking[]
+  reviews       Review[]
+  orders        Order[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  userId          String?
+  user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name            String
+  email           String
+  phone           String
+  date            DateTime
+  time            String
+  guests          Int
+  seating         SeatingArea   @default(FOREST_DECK)
+  specialRequests String?       @db.Text
+  status          BookingStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([date])
+}
+
+model MenuItem {
+  id            String      @id @default(cuid())
+  title         String
+  description   String      @db.Text
+  price         Float
+  calories      Int?
+  allergens     String[]
+  category      String
+  isPopular     Boolean     @default(false)
+  isChefSpecial Boolean     @default(false)
+  image         String
+  isActive      Boolean     @default(true)
+  orderItems    OrderItem[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  userId        String?
+  user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name          String
+  email         String
+  phone         String
+  orderType     String        @default("pickup") // pickup or delivery
+  address       String?       @db.Text
+  totalAmount   Float
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  paymentId     String?       // Stripe or Razorpay ID
+  items         OrderItem[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model OrderItem {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId  String
+  menuItem    MenuItem  @relation(fields: [menuItemId], references: [id])
+  quantity    Int
+  price       Float     // price at purchase time
+}
+
+model Review {
+  id            String    @id @default(cuid())
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName      String
+  rating        Int
+  comment       String    @db.Text
+  date          DateTime  @default(now())
+  isVerified    Boolean   @default(false)
+  replyByOwner  String?   @db.Text
+  likes         Int       @default(0)
+  images        String[]
+  isActive      Boolean   @default(true)
+}
+
+model GiftCard {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  balance        Float
+  recipientEmail String
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+}
+
+model Newsletter {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
